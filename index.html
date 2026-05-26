@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>冰原海豹追逐跑酷</title>
+  <style>
+    /* 全部CSS内联在这里 */
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html,body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #dff5ff;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      touch-action: none;
+      user-select: none;
+    }
+    #gameWrap {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      background: linear-gradient(#e9f9ff, #b9ecff);
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .hud {
+      position: absolute;
+      left: 16px;
+      top: 14px;
+      color: #164052;
+      font-weight: 700;
+      font-size: 15px;
+      line-height: 1.7;
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
+      z-index: 3;
+      pointer-events: none;
+    }
+    .hud span {
+      display: inline-block;
+      min-width: 64px;
+    }
+    .tip {
+      position: absolute;
+      right: 16px;
+      top: 16px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.68);
+      color: #19506a;
+      font-size: 13px;
+      font-weight: 700;
+      z-index: 3;
+      pointer-events: none;
+      backdrop-filter: blur(8px);
+    }
+    .centerPanel {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 4;
+      background: rgba(218, 246, 255, 0.35);
+    }
+    .card {
+      width: min(520px, calc(100vw - 36px));
+      padding: 26px 24px;
+      border-radius: 24px;
+      background: rgba(255, 255, 255, 0.82);
+      box-shadow: 0 20px 60px rgba(42, 136, 174, 0.28);
+      text-align: center;
+      color: #174357;
+      backdrop-filter: blur(12px);
+    }
+    .card h1 {
+      margin: 0 0 12px;
+      font-size: 28px;
+    }
+    .card p {
+      margin: 8px 0;
+      font-size: 15px;
+      line-height: 1.7;
+    }
+    .card button {
+      margin-top: 18px;
+      border: 0;
+      border-radius: 999px;
+      padding: 12px 26px;
+      background: #35aee2;
+      color: white;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(53, 174, 226, 0.35);
+    }
+    .card button:active {
+      transform: scale(0.97);
+    }
+    .jumpButton {
+      position: absolute;
+      right: 22px;
+      bottom: 22px;
+      width: 86px;
+      height: 86px;
+      border-radius: 50%;
+      border: 0;
+      background: rgba(255, 255, 255, 0.72);
+      color: #1a6b8c;
+      font-size: 18px;
+      font-weight: 900;
+      box-shadow: 0 12px 32px rgba(31, 131, 174, 0.28);
+      z-index: 3;
+      backdrop-filter: blur(10px);
+    }
+    .jumpButton:active {
+      transform: scale(0.94);
+      background: rgba(255, 255, 255, 0.92);
+    }
+    @media (orientation: portrait) {
+      .card h1 {
+        font-size: 23px;
+      }
+      .tip {
+        display: none;
+      }
+    }
+
+    /* 开场视频样式 */
+    #videoContainer {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: #000;
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #introVideo {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ====================== 视频区域 ====================== -->
+<div id="videoContainer">
+  <video id="introVideo" muted loop autoplay playsinline>
+    <!-- 👇👇 在这里替换成你的视频链接 👇👇 -->
+    <source src="爱弥斯.mp4" type="video/mp4">
+  </video>
+</div>
+
+<!-- 游戏主体 -->
+<div id="gameWrap">
+  <canvas id="game"></canvas>
+  <div class="hud">
+    <div>距离：<span id="score">0</span>m</div>
+    <div>速度：<span id="speed">0</span></div>
+    <div>护罩：<span id="shield">无</span></div>
+    <div>10 秒碰撞：<span id="hits">0 / 2</span></div>
+  </div>
+  <div class="tip">电脑：空格 / ↑ / W 跳跃  手机：点击屏幕跳跃</div>
+  <button class="jumpButton" id="jumpButton">跳</button>
+
+  <div class="centerPanel" id="startPanel">
+    <div class="card">
+      <h1>🐭 冰原海豹追逐跑酷</h1>
+      <p>骑上海豹向右冲刺，躲开冰锥和雪球。</p>
+      <p>10 秒内碰到 2 次障碍会被淘汰。</p>
+      <p>吃到蓝色护罩后，5 秒内不会受到障碍影响。</p>
+      <button id="startButton">开始游戏</button>
+    </div>
+  </div>
+
+  <div class="centerPanel" id="gameOverPanel" style="display: none;">
+    <div class="card">
+      <h1>被追上了！</h1>
+      <p id="finalText">你的距离：0m</p>
+      <p>再试一次，注意冰锥节奏，优先吃护罩。</p>
+      <button id="restartButton">重新开始</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // 视频跳过逻辑
+  const videoContainer = document.getElementById('videoContainer');
+  const introVideo = document.getElementById('introVideo');
+  function skipIntro() {
+    introVideo.muted = false;
+    videoContainer.classList.add('hidden');
+    document.removeEventListener('keydown', skipIntro);
+    document.removeEventListener('click', skipIntro);
+    document.removeEventListener('touchstart', skipIntro);
+  }
+  document.addEventListener('keydown', skipIntro);
+  document.addEventListener('click', skipIntro);
+  document.addEventListener('touchstart', skipIntro);
+</script>
+
+<script>
+  // 全部游戏JS内联在这里
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const scoreEl = document.getElementById("score");
+const speedEl = document.getElementById("speed");
+const shieldEl = document.getElementById("shield");
+const hitsEl = document.getElementById("hits");
+const startPanel = document.getElementById("startPanel");
+const gameOverPanel = document.getElementById("gameOverPanel");
+const finalText = document.getElementById("finalText");
+const startButton = document.getElementById("startButton");
+const restartButton = document.getElementById("restartButton");
+const jumpButton = document.getElementById("jumpButton");
+
+const sprites = { riderSeal: null, chaser: null, loaded: false };
+let W = 0, H = 0, groundY = 0, scale = 1;
+
+function resize() {
+  const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = Math.floor(W * dpr); canvas.height = Math.floor(H * dpr);
+  canvas.style.width = W + "px"; canvas.style.height = H + "px";
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  groundY = H * 0.78; scale = Math.max(0.78, Math.min(1.2, W / 1100));
+}
+window.addEventListener("resize", resize); resize();
+
+const state = {
+  running: false, over: false, lastTime: 0, distance: 0, speed: 330,
+  spawnTimer: 0, powerTimer: 0, bgOffset: 0, collisionTimes: [], comboInvincible: 0
+};
+const player = { x: 190, y: 0, w: 210, h: 138, vy: 0, onGround: true, shieldUntil: 0 };
+const chaser = { x: 76, y: 0, bob: 0 };
+const obstacles = [], powers = [], snowflakes = [];
+
+for (let i = 0; i < 90; i++) {
+  snowflakes.push({ x: Math.random() * W, y: Math.random() * H, r: 1 + Math.random() * 2.4, speed: 16 + Math.random() * 34 });
+}
+
+function loadImages() {
+  const riderImg = new Image(); const chaserImg = new Image();
+  riderImg.src = "assets/rider_seal.png"; chaserImg.src = "assets/chaser.png";
+  Promise.all([
+    new Promise(resolve => { riderImg.onload = () => { sprites.riderSeal = riderImg; resolve(); }; riderImg.onerror = resolve; }),
+    new Promise(resolve => { chaserImg.onload = () => { sprites.chaser = chaserImg; resolve(); }; chaserImg.onerror = resolve; })
+  ]).then(() => { sprites.loaded = sprites.riderSeal && sprites.chaser; });
+}
+
+function resetGame() {
+  loadImages(); state.running = true; state.over = false; state.lastTime = performance.now();
+  state.distance = 0; state.speed = 330; state.spawnTimer = 0.8; state.powerTimer = 4.5;
+  state.bgOffset = 0; state.collisionTimes = []; state.comboInvincible = 0;
+  player.x = Math.max(150, W * 0.22); player.y = groundY - player.h; player.vy = 0;
+  player.onGround = true; player.shieldUntil = 0; chaser.x = Math.max(48, player.x - 118);
+  chaser.y = groundY - 62; chaser.bob = 0; obstacles.length = 0; powers.length = 0;
+  startPanel.style.display = "none"; gameOverPanel.style.display = "none";
+  requestAnimationFrame(loop);
+}
+
+function endGame() {
+  state.running = false; state.over = true;
+  finalText.textContent = "你的距离：" + Math.floor(state.distance) + "m";
+  gameOverPanel.style.display = "flex";
+}
+
+function jump() {
+  if (!state.running || state.over) return;
+  if (player.onGround) { player.vy = -610 * scale; player.onGround = false; }
+}
+
+startButton.addEventListener("click", resetGame);
+restartButton.addEventListener("click", resetGame);
+jumpButton.addEventListener("pointerdown", e => { e.preventDefault(); jump(); });
+
+window.addEventListener("keydown", e => {
+  if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") { e.preventDefault(); jump(); }
+});
+window.addEventListener("pointerdown", e => {
+  if (e.target === startButton || e.target === restartButton || e.target === jumpButton) return; jump();
+});
+
+function rand(min, max) { return min + Math.random() * (max - min); }
+function spawnObstacle() {
+  const type = Math.random() < 0.74 ? "ice" : "snowball";
+  const size = type === "ice" ? rand(44, 70) * scale : rand(38, 56) * scale;
+  obstacles.push({ type, x: W + 80, y: type === "ice" ? groundY - size : groundY - size * 0.86,
+    w: type === "ice" ? size * 0.72 : size, h: size, passed: false, spin: 0 });
+}
+function spawnPower() {
+  powers.push({ x: W + 100, y: groundY - rand(130, 210) * scale, r: 22 * scale, taken: false, pulse: 0 });
+}
+function rectsOverlap(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+function circleRectOverlap(circle, rect) {
+  const cx = Math.max(rect.x, Math.min(circle.x, rect.x + rect.w));
+  const cy = Math.max(rect.y, Math.min(circle.y, rect.y + rect.h));
+  const dx = circle.x - cx; const dy = circle.y - cy;
+  return dx * dx + dy * dy < circle.r * circle.r;
+}
+function registerHit(now) {
+  if (now < player.shieldUntil || now < state.comboInvincible) return;
+  state.comboInvincible = now + 850; state.collisionTimes.push(now);
+  state.collisionTimes = state.collisionTimes.filter(t => now - t <= 10000);
+  chaser.x += 24; if (state.collisionTimes.length >= 2) endGame();
+}
+
+function update(dt, now) {
+  const seconds = dt / 1000; state.speed = Math.min(650, state.speed + seconds * 9);
+  state.distance += seconds * state.speed * 0.036; state.bgOffset += seconds * state.speed;
+  player.vy += 1580 * seconds * scale; player.y += player.vy * seconds;
+  const floorY = groundY - player.h; if (player.y >= floorY) { player.y = floorY; player.vy = 0; player.onGround = true; }
+  chaser.bob += seconds * 9; chaser.x += (Math.max(48, player.x - 118) - chaser.x) * seconds * 1.6;
+  state.spawnTimer -= seconds; if (state.spawnTimer <= 0) { spawnObstacle(); state.spawnTimer = rand(0.95, 1.55) * Math.max(0.72, 1 - state.distance / 3200); }
+  state.powerTimer -= seconds; if (state.powerTimer <= 0) { spawnPower(); state.powerTimer = rand(7.5, 11.5); }
+  for (const o of obstacles) { o.x -= state.speed * seconds; o.spin += seconds * 4; }
+  for (const p of powers) { p.x -= state.speed * seconds; p.pulse += seconds * 5; }
+  while (obstacles.length && obstacles[0].x < -120) obstacles.shift();
+  while (powers.length && powers[0].x < -120) powers.shift();
+  const playerHitBox = { x: player.x + player.w * 0.18, y: player.y + player.h * 0.22, w: player.w * 0.58, h: player.h * 0.58 };
+  for (const o of obstacles) { const box = { x: o.x + 4, y: o.y + 6, w: o.w - 8, h: o.h - 8 }; if (rectsOverlap(playerHitBox, box)) registerHit(now); }
+  for (const p of powers) { if (!p.taken && circleRectOverlap(p, playerHitBox)) { p.taken = true; player.shieldUntil = now + 5000; } }
+  for (const f of snowflakes) {
+    f.x -= f.speed * seconds + state.speed * seconds * 0.08; f.y += f.speed * seconds * 0.25;
+    if (f.x < -10) { f.x = W + 10; f.y = Math.random() * H * 0.76; }
+    if (f.y > H) { f.y = -10; f.x = Math.random() * W; }
+  }
+  state.collisionTimes = state.collisionTimes.filter(t => now - t <= 10000);
+}
+
+function drawBackground() {
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, "#eefbff"); sky.addColorStop(0.52, "#c9f1ff"); sky.addColorStop(1, "#eafaff");
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "rgba(255,255,255,0.72)";
+  for (let i = 0; i < 6; i++) {
+    const x = ((i * 260 - state.bgOffset * 0.18) % (W + 360)) - 220;
+    const y = H * 0.16 + Math.sin(i * 1.7) * 34;
+    drawCloud(x, y, 120 + i * 16, 0.72);
+  }
+  ctx.fillStyle = "#b0d8ec";
+  drawMountain(-120 - (state.bgOffset * 0.08) % 280, groundY - 240, 360, 240);
+  drawMountain(170 - (state.bgOffset * 0.08) % 280, groundY - 250, 420, 250);
+  drawMountain(520 - (state.bgOffset * 0.08) % 280, groundY - 220, 360, 220);
+  drawMountain(850 - (state.bgOffset * 0.08) % 280, groundY - 260, 430, 260);
+  ctx.fillStyle = "rgba(255,255,255,0.95)"; ctx.beginPath();
+  ctx.moveTo(0, groundY - 26); ctx.quadraticCurveTo(W * 0.2, groundY - 48, W * 0.44, groundY - 22);
+  ctx.quadraticCurveTo(W * 0.68, groundY + 8, W, groundY - 30); ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "rgba(77, 160, 195, 0.18)"; ctx.lineWidth = 3;
+  for (let i = 0; i < 8; i++) {
+    const x = ((i * 220 - state.bgOffset * 0.58) % (W + 240)) - 80;
+    const y = groundY + 24 + Math.sin(i) * 18;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 58, y - 10, x + 136, y + 1); ctx.stroke();
+  }
+  for (const f of snowflakes) { ctx.fillStyle = "rgba(255,255,255,0.9)"; ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill(); }
+}
+function drawCloud(x, y, size, alpha) {
+  ctx.save(); ctx.globalAlpha = alpha; ctx.beginPath();
+  ctx.ellipse(x, y + size * 0.28, size * 0.42, size * 0.2, 0, 0, Math.PI * 2);
+  ctx.ellipse(x + size * 0.28, y + size * 0.18, size * 0.34, size * 0.24, 0, 0, Math.PI * 2);
+  ctx.ellipse(x + size * 0.56, y + size * 0.29, size * 0.4, size * 0.2, 0, 0, Math.PI * 2);
+  ctx.fill(); ctx.restore();
+}
+function drawMountain(x, y, w, h) {
+  ctx.save(); ctx.beginPath(); ctx.moveTo(x, y + h); ctx.lineTo(x + w * 0.34, y + h * 0.24);
+  ctx.lineTo(x + w * 0.58, y + h * 0.58); ctx.lineTo(x + w * 0.78, y + h * 0.12);
+  ctx.lineTo(x + w, y + h); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,0.76)"; ctx.beginPath();
+  ctx.moveTo(x + w * 0.34, y + h * 0.24); ctx.lineTo(x + w * 0.24, y + h * 0.54);
+  ctx.lineTo(x + w * 0.43, y + h * 0.44); ctx.closePath(); ctx.fill(); ctx.restore();
+}
+function drawSealRider() {
+  const x = player.x; const y = player.y; const bob = Math.sin(performance.now() * 0.012) * 2.6;
+  ctx.save(); ctx.translate(x, y + bob);
+  if (performance.now() < player.shieldUntil) {
+    const shieldPulse = 1 + Math.sin(performance.now() * 0.012) * 0.04;
+    ctx.strokeStyle = "rgba(58, 211, 255, 0.78)"; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.ellipse(player.w * 0.52, player.h * 0.5, player.w * 0.68 * shieldPulse, player.h * 0.62 * shieldPulse, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = "rgba(91, 222, 255, 0.14)"; ctx.beginPath();
+    ctx.ellipse(player.w * 0.52, player.h * 0.5, player.w * 0.68 * shieldPulse, player.h * 0.62 * shieldPulse, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  if (sprites.loaded && sprites.riderSeal) { ctx.drawImage(sprites.riderSeal, 0, 0, player.w, player.h); }
+  else {
+    ctx.fillStyle = "#ffffff"; ctx.strokeStyle = "#244b5b"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(46, 48, 54, 28, -0.06, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#ffd0dc"; ctx.beginPath(); ctx.arc(44, 12, 16, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#ffb4cf"; ctx.beginPath(); ctx.ellipse(41, 2, 22, 12, -0.3, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+function drawChaser() {
+  const drawW = 82 * scale; const drawH = 118 * scale;
+  const x = chaser.x; const y = groundY - drawH + Math.sin(chaser.bob) * 4;
+  ctx.save(); ctx.translate(x, y);
+  if (sprites.loaded && sprites.chaser) { ctx.drawImage(sprites.chaser, 0, 0, drawW, drawH); }
+  else {
+    ctx.fillStyle = "#1c2730"; ctx.strokeStyle = "#18212a"; ctx.lineWidth = 3;
+    ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(8, 18, 44, 42, 14); else ctx.rect(8, 18, 44, 42); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#202b35"; ctx.beginPath(); ctx.arc(30, 10, 22, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawObstacle(o) {
+  ctx.save(); ctx.translate(o.x, o.y);
+  if (o.type === "ice") {
+    const grad = ctx.createLinearGradient(0, 0, o.w, o.h);
+    grad.addColorStop(0, "#eaffff"); grad.addColorStop(0.5, "#9be9ff"); grad.addColorStop(1, "#3daed4");
+    ctx.fillStyle = grad; ctx.strokeStyle = "#2687aa"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(o.w * 0.5, 0); ctx.lineTo(o.w, o.h); ctx.lineTo(0, o.h); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = "rgba(255,255,255,0.75)"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(o.w * 0.5, 10); ctx.lineTo(o.w * 0.36, o.h * 0.76); ctx.stroke();
+  } else {
+    ctx.rotate(o.spin); ctx.fillStyle = "#ffffff"; ctx.strokeStyle = "#81c9e4"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(o.w / 2, o.h / 2, o.w / 2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "rgba(91, 170, 202, 0.22)"; ctx.beginPath();
+    ctx.arc(o.w * 0.36, o.h * 0.34, o.w * 0.13, 0, Math.PI * 2);
+    ctx.arc(o.w * 0.6, o.h * 0.62, o.w * 0.16, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+function drawPower(p) {
+  if (p.taken) return; const pulse = 1 + Math.sin(p.pulse) * 0.12;
+  ctx.save(); ctx.translate(p.x, p.y);
+  ctx.fillStyle = "rgba(74, 218, 255, 0.2)"; ctx.strokeStyle = "rgba(32, 177, 226, 0.9)"; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.arc(0, 0, p.r * pulse, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.arc(-6, -8, p.r * 0.22, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "#1abbe9"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, p.r * 0.58, -0.7, 2.7); ctx.stroke();
+  ctx.restore();
+}
+function drawSpeedLines() {
+  ctx.save(); ctx.strokeStyle = "rgba(46, 129, 165, 0.22)"; ctx.lineWidth = 3;
+  for (let i = 0; i < 12; i++) {
+    const x = ((i * 180 - state.bgOffset * 1.2) % (W + 240)) - 80;
+    const y = groundY - 170 + Math.sin(i * 2.1) * 90;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 60 + state.speed * 0.05, y - 6); ctx.stroke();
+  }
+  ctx.restore();
+}
+function draw() {
+  drawBackground(); drawSpeedLines();
+  for (const p of powers) drawPower(p); for (const o of obstacles) drawObstacle(o);
+  drawChaser(); drawSealRider();
+  if (performance.now() < state.comboInvincible && performance.now() > player.shieldUntil) {
+    ctx.save(); ctx.globalAlpha = 0.18 + Math.sin(performance.now() * 0.03) * 0.08;
+    ctx.fillStyle = "#ff6d7c"; ctx.fillRect(0, 0, W, H); ctx.restore();
+  }
+}
+function updateHud(now) {
+  scoreEl.textContent = Math.floor(state.distance); speedEl.textContent = Math.floor(state.speed);
+  const shieldLeft = Math.max(0, player.shieldUntil - now);
+  shieldEl.textContent = shieldLeft > 0 ? (shieldLeft / 1000).toFixed(1) + "s" : "无";
+  hitsEl.textContent = state.collisionTimes.length + " / 2";
+}
+function loop(now) {
+  if (!state.running || state.over) return;
+  const dt = Math.min(32, now - state.lastTime); state.lastTime = now;
+  update(dt, now); draw(); updateHud(now); requestAnimationFrame(loop);
+}
+if (!CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+    const min = Math.min(w, h) / 2; if (r > min) r = min;
+    this.beginPath(); this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r);
+    this.arcTo(x + w, y + h, x, y + h, r); this.arcTo(x, y + h, x, y, r);
+    this.arcTo(x, y, x + w, y, r); this.closePath(); return this;
+  };
+}
+drawBackground();
+</script>
+</body>
+</html>
